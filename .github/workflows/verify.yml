@@ -86,7 +86,7 @@ jobs:
     needs: changes
     # Runs unless detection said it is safe to skip, so a failed detection never skips.
     if: ${{ !cancelled() && needs.changes.outputs.ios != 'false' }}
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 30
 
     steps:
@@ -94,28 +94,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Select Xcode 26
+      - name: Select Xcode 27
         run: |
           set -euo pipefail
-          printf '%s\n' /Applications/Xcode*.app
-          selected_xcode=$(ruby <<'RUBY'
-            candidates = Dir.glob('/Applications/Xcode*.app').select do |path|
-              File.basename(path).match?(/\AXcode(?:[_-])?26(?:[._-]\d+)*\.app\z/)
-            end
-            candidates = Dir.glob('/Applications/Xcode*.app') if candidates.empty?
-
-            def version_key(path)
-              File.basename(path).scan(/\d+/).map(&:to_i)
-            end
-
-            selected = candidates.max_by { |path| version_key(path) }
-            abort('No Xcode installation found') unless selected
-            puts selected
-          RUBY
-          )
-          sudo xcode-select -s "$selected_xcode/Contents/Developer"
-          echo "Selected: $selected_xcode"
-          xcodebuild -version
+          # The image's default is its newest released Xcode, never a beta.
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          xcodebuild -version | grep '^Xcode 27'
 
       - name: Prepare iOS simulator
         id: simulator
@@ -136,7 +120,10 @@ jobs:
             end
 
             runtimes = JSON.parse(STDIN.read).fetch("runtimes").select do |runtime|
-              runtime["isAvailable"] && runtime["platform"] == "iOS"
+              # Some releases, such as iOS 27.1, run only on the iPhone Duo.
+              runtime["isAvailable"] && runtime["platform"] == "iOS" &&
+                runtime["supportedDeviceTypes"].to_a.any? { |type| type["identifier"].to_s.end_with?(".iPhone-17") } &&
+                (version_key(runtime["version"]).first(2) <=> version_key(ENV.fetch("SIMULATOR_SDK_VERSION")).first(2)) <= 0
             end
             matching = runtimes.select { |runtime| runtime["version"].to_s == ENV.fetch("SIMULATOR_SDK_VERSION") }
             selected = matching.max_by { |runtime| version_key(runtime["version"]) }
@@ -149,8 +136,8 @@ jobs:
             data = JSON.parse(STDIN.read)
             types = data.fetch("devicetypes").select { |type| type["name"].to_s.include?("iPhone") }
             preferred = [
-              "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
               "com.apple.CoreSimulator.SimDeviceType.iPhone-17",
+              "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
               "com.apple.CoreSimulator.SimDeviceType.iPhone-16-Pro",
               "com.apple.CoreSimulator.SimDeviceType.iPhone-16",
               "com.apple.CoreSimulator.SimDeviceType.iPhone-15-Pro",
@@ -164,8 +151,8 @@ jobs:
           ')
 
           udid=$(xcrun simctl create "StuffTracker CI" "$device_type" "$runtime")
-          xcrun simctl boot "$udid" || true
-          xcrun simctl bootstatus "$udid" -b
+          # Left shut down: xcodebuild starts it after the build. On the xcode-27 image a
+          # running simulator slows the build until it times out (actions/runner-images#15553).
           echo "destination=platform=iOS Simulator,id=$udid" >> "$GITHUB_OUTPUT"
 
       - name: Run iOS tests

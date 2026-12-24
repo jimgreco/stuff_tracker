@@ -61,7 +61,7 @@ test('Verify and TestFlight are called workflows; only pull requests may skip iO
   assert.equal((verify.match(/ios=false/g) || []).length, 1);
   assert.doesNotMatch(testflight, /pull_request|needs\.changes/);
   assert.match(verify, /\n  verify:\n    runs-on: ubuntu-latest\n/);
-  assert.match(verify, /\n  test:\n    needs: changes\n(?:    #.*\n)*    if: \$\{\{ !cancelled\(\) && needs\.changes\.outputs\.ios != 'false' \}\}\n    runs-on: macos-latest\n/);
+  assert.match(verify, /\n  test:\n    needs: changes\n(?:    #.*\n)*    if: \$\{\{ !cancelled\(\) && needs\.changes\.outputs\.ios != 'false' \}\}\n    runs-on: xcode-27\n/);
   assert.match(verify, /npm audit --omit=dev/);
   assert.match(verify, /-scheme StuffTracker[\s\S]*\n            test\n/);
   assert.doesNotMatch(testflight, /\n  test:\n|xcodebuild/);
@@ -75,15 +75,16 @@ test('Verify workflow installs a missing matching iOS simulator runtime before t
   assert.ok(workflow.includes('sudo xcodebuild -downloadPlatform iOS'));
 });
 
-test('iOS workflows select the newest available Xcode 26 installation', () => {
+test('iOS tests and TestFlight uploads build with Xcode 27', () => {
   const verifyWorkflow = readRepoFile('.github/workflows/verify.yml');
-  const screenshotsWorkflow = readRepoFile('.github/workflows/app-store-screenshots.yml');
+  const testflightWorkflow = readRepoFile('.github/workflows/testflight.yml');
 
-  for (const workflow of [verifyWorkflow, screenshotsWorkflow]) {
-    assert.match(workflow, /Dir\.glob\('\/Applications\/Xcode\*\.app'\)/);
-    assert.match(workflow, /version_key\(path\)/);
-    assert.doesNotMatch(workflow, /\/Applications\/Xcode_26\.0\.app \/Applications\/Xcode_26\.1\.app/);
+  for (const workflow of [verifyWorkflow, testflightWorkflow]) {
+    assert.match(workflow, /runs-on: xcode-27\n/);
+    assert.doesNotMatch(workflow, /macos-latest/);
   }
+  assert.ok(verifyWorkflow.includes("xcodebuild -version | grep '^Xcode 27'"));
+  assert.ok(testflightWorkflow.includes('xcode-candidates: /Applications/Xcode.app\n'));
 });
 
 test('Verify workflow uses a simulator runtime matching the selected Xcode SDK', () => {
