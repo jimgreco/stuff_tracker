@@ -11,7 +11,7 @@ Draft from `AGENTS.md`, `web/README.md` and `docs/`. Jim owns the "accepted" lis
 
 ## Who can do what
 
-- **Home members** act within homes they belong to, by role (owner, editor, viewer); viewers cannot change anything.
+- **Home members** act within homes they belong to, by role (owner, admin, editor, viewer); viewers cannot change anything.
 - **Signed-in non-members** see nothing of a home, even with a valid item link.
 - **Anonymous visitors** see only the marketing, privacy and support pages and `/auth/config` (public provider IDs).
 

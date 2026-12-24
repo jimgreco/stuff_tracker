@@ -13,7 +13,7 @@ Then open `http://127.0.0.1:5173/`.
 
 To use backend data locally, start the API on `http://localhost:3002` and use Dev Sign In. The dev sign-in button is only shown on localhost.
 
-In production, the backend container serves this folder from the same origin as the API. The deploy workflow syncs both `backend/` and `web/`, and the `../deploy` Compose project rebuilds the `stuff` service from the repository root.
+In production, the backend container serves this folder from the same origin as the API. The release workflow builds one image from the repository root with `backend/Dockerfile`, which copies `web/` into it.
 
 Item share links use `/items/:homeId/:itemId`. The backend serves the web app for those paths so signed-in web users can reveal the linked item, while iOS can claim the same HTTPS links through Universal Links.
 
