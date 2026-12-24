@@ -22,8 +22,8 @@ Protect `main` in GitHub and require these status checks before merge:
 - `test`
 
 Keep direct pushes limited to maintainers. Pull requests run verification only.
-Every push to `main` that changes the backend, web app or release manifest
-deploys it (a manual dispatch with `deploy=true` redeploys); main pushes also
+Every push to `main` deploys the backend and web app (a manual `Release` run
+on `main` with the `server` checkbox selected redeploys); main pushes also
 run the TestFlight workflow, which uploads a build.
 
 Deployment calls the shared `server-release.yml` workflow from
@@ -91,7 +91,7 @@ The smoke test creates a short-lived user and a temporary home/item, then delete
 
 ## Subscription Operations
 
-The backend is the source of truth for account plans. Free accounts can create homes, locations, and items without a subscription. Free accounts are limited by stored attachment quotas: 5 images and 5 documents. Sharing a home and collaborator access require the home owner to have an active paid entitlement. Active App Store, manual, promo, or admin entitlements remove attachment storage limits and enable sharing.
+The backend is the source of truth for account plans. Free accounts can create one home, with its locations and items, without a subscription. Free accounts cannot add photos or documents to items; existing attachments can still be removed. Sharing a home and collaborator access require the home owner to have an active paid entitlement. Active App Store, manual, promo, or admin entitlements allow more homes, photo and document storage, and sharing.
 
 Configure App Store Connect with these auto-renewable subscription product IDs unless `APP_STORE_SUBSCRIPTION_PRODUCT_IDS` is changed:
 
@@ -155,13 +155,9 @@ The web account sheet only exposes backend API URL settings to signed-in admin e
 
 ## Production Health Monitoring
 
-The `Production Health` workflow probes `/health/live` and `/health` independently on its hourly schedule. Set the repository variable `PRODUCTION_BASE_URL=https://cubbylog.com`; the existing same-name secret remains a compatible fallback. The origin must be HTTPS without credentials, a non-root path, query or fragment.
+This repository no longer has a `Production Health` workflow. Uptime of `/health/live` and `/health` is covered by the shared uptime check in `jimgreco/consolidated-deploy`.
 
-Missing URL is a failed check. Each request has a 15-second timeout and rejects redirects. A probe fails if unreachable, `ok` is not `true`, or `/health` does not report `db: true`; response bodies and raw errors are never logged. PR runs use synthetic tests only. Main-branch scheduled/manual runs perform the actual public probes.
-
-The tracked workflow selects `OPERATIONS_ALERT_MODE: github-email`. GitHub manages failure email using the existing account settings; the local notification helper sends nothing and does not verify receipt. No webhook secret or new mode repository variable is required. This is executed-workflow failure coverage only: delayed/dropped schedules and backend-runtime events remain outside it.
-
-Treat a failing scheduled health run as an availability incident and follow the incident response runbook above.
+Treat a failing health check as an availability incident and follow the incident response runbook above.
 
 ## Scheduled Housekeeping
 
@@ -197,9 +193,7 @@ The backend also posts `http_error_rate` alerts when production 5xx responses cr
 
 Workflow failures (release, TestFlight) are reported by GitHub's own failure emails; uptime and backup freshness alerts come from the shared workflows in `jimgreco/consolidated-deploy`.
 
-Keep the existing account failure-email settings and schedule ownership. GitHub documents [who receives scheduled workflow notifications](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs): the creator, last cron editor or person who re-enables the schedule. Changing those can change the recipient. An explicitly reviewed future `webhook` mode would require an approved HTTPS destination in `OPERATIONS_ALERT_WEBHOOK_URL`; it rejects redirects, has a 10-second timeout, does not retry, and reports fixed errors without URL/provider-body leakage. `--check` validates configuration without sending in either mode.
-
-Publication still needs coordinator approval. Configure only the public-origin variable, pass PR validation, and use the established `[skip ci]` merge message for a monitoring-only merge: the TestFlight workflow otherwise uploads on every main push, even without native changes. A scheduled or separately approved manual health run can verify probes afterward. Do not dispatch a deployment or create a failing run solely to test email.
+Keep the existing account failure-email settings and schedule ownership. GitHub documents [who receives scheduled workflow notifications](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs): the creator, last cron editor or person who re-enables the schedule. Changing those can change the recipient.
 
 ## Credential Rotation
 
@@ -283,7 +277,7 @@ Production can set `MIGRATION_DATABASE_URL` separately from `DATABASE_URL`. When
 
 ## Database Access Hardening
 
-The `Production DB Hardening` workflow can validate or apply Stuff database role hardening on the production host. In apply mode it:
+The `Production DB Hardening` workflow, since removed from this repository together with `scripts/harden-production-db.sh`, validated or applied Stuff database role hardening on the production host. In apply mode it:
 
 - Creates or rotates separate `stuff_app` and `stuff_migrator` roles.
 - Grants the app role table DML privileges without schema ownership or create privileges.
