@@ -46,7 +46,7 @@ test('Release workflow is the standard release-tools template', () => {
   assert.equal(manifest.migrate, undefined, 'the container migrates on start');
 });
 
-test('Verify and TestFlight are called workflows; only pull requests may skip iOS tests', () => {
+test('Verify and TestFlight are called workflows; only pull requests run iOS tests', () => {
   const verify = readRepoFile('.github/workflows/verify.yml');
   const testflight = readRepoFile('.github/workflows/testflight.yml');
 
@@ -55,10 +55,10 @@ test('Verify and TestFlight are called workflows; only pull requests may skip iO
     assert.doesNotMatch(workflow, /^  (pull_request|push|workflow_dispatch|schedule):/m);
     assert.doesNotMatch(workflow, /steps\.changes|run_tests|run_build|run_backend/);
   }
-  // iOS tests run unless detection says no changed file can affect the app, which it
-  // may only say on a pull request: everything released from main has been tested.
-  assert.match(verify, /\n          ios=true\n          if \[ "\$GITHUB_EVENT_NAME" = pull_request \]; then\n/);
-  assert.equal((verify.match(/ios=false/g) || []).length, 1);
+  // iOS tests run on pull requests, unless no changed file can affect the app. Runs on
+  // main skip them so a release never waits for a Mac: they passed in the pull request.
+  assert.match(verify, /\n          ios=false\n          if \[ "\$GITHUB_EVENT_NAME" = pull_request \]; then\n            ios=true\n/);
+  assert.equal((verify.match(/ios=false/g) || []).length, 2);
   assert.doesNotMatch(testflight, /pull_request|needs\.changes/);
   assert.match(verify, /\n  verify:\n    runs-on: ubuntu-latest\n/);
   assert.match(verify, /\n  test:\n    needs: changes\n(?:    #.*\n)*    if: \$\{\{ !cancelled\(\) && needs\.changes\.outputs\.ios != 'false' \}\}\n    runs-on: xcode-27\n/);
