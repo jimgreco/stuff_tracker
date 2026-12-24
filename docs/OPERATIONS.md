@@ -193,7 +193,7 @@ The backend also posts `http_error_rate` alerts when production 5xx responses cr
 
 Workflow failures (release, TestFlight) are reported by GitHub's own failure emails; uptime and backup freshness alerts come from the shared workflows in `jimgreco/consolidated-deploy`.
 
-Keep the existing account failure-email settings and schedule ownership. GitHub documents [who receives scheduled workflow notifications](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs): the creator, last cron editor or person who re-enables the schedule. Changing those can change the recipient.
+Keep the existing account failure-email settings and schedule ownership. GitHub documents [who receives scheduled workflow notifications](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs): the creator, last cron editor or person who re-enables the schedule. Changing those can change the recipient. Use the established `[skip ci]` merge message for a monitoring-only merge: the TestFlight workflow otherwise uploads on every main push, even without native changes.
 
 ## Credential Rotation
 
