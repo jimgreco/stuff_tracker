@@ -46,16 +46,22 @@ test('Release workflow is the standard release-tools template', () => {
   assert.equal(manifest.migrate, undefined, 'the container migrates on start');
 });
 
-test('Verify and TestFlight are called workflows without change detection', () => {
+test('Verify and TestFlight are called workflows; only pull requests may skip iOS tests', () => {
   const verify = readRepoFile('.github/workflows/verify.yml');
   const testflight = readRepoFile('.github/workflows/testflight.yml');
 
   for (const workflow of [verify, testflight]) {
     assert.match(workflow, /^on:\n  workflow_call:\n\n/m);
-    assert.doesNotMatch(workflow, /pull_request|push:|workflow_dispatch|steps\.changes|run_tests|run_build|run_backend/);
+    assert.doesNotMatch(workflow, /^  (pull_request|push|workflow_dispatch|schedule):/m);
+    assert.doesNotMatch(workflow, /steps\.changes|run_tests|run_build|run_backend/);
   }
+  // iOS tests run unless detection says no changed file can affect the app, which it
+  // may only say on a pull request: everything released from main has been tested.
+  assert.match(verify, /\n          ios=true\n          if \[ "\$GITHUB_EVENT_NAME" = pull_request \]; then\n/);
+  assert.equal((verify.match(/ios=false/g) || []).length, 1);
+  assert.doesNotMatch(testflight, /pull_request|needs\.changes/);
   assert.match(verify, /\n  verify:\n    runs-on: ubuntu-latest\n/);
-  assert.match(verify, /\n  test:\n    runs-on: macos-latest\n/);
+  assert.match(verify, /\n  test:\n    needs: changes\n(?:    #.*\n)*    if: \$\{\{ !cancelled\(\) && needs\.changes\.outputs\.ios != 'false' \}\}\n    runs-on: macos-latest\n/);
   assert.match(verify, /npm audit --omit=dev/);
   assert.match(verify, /-scheme StuffTracker[\s\S]*\n            test\n/);
   assert.doesNotMatch(testflight, /\n  test:\n|xcodebuild/);
