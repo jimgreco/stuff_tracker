@@ -49,6 +49,5 @@ Coverage:
 
 ## Still Worth Adding
 
-- Integration tests against a disposable Postgres database.
 - End-to-end sync tests that run the iOS sync client against the local backend.
 - SwiftData-backed tests for `LocalDataManager` once its singleton can accept an in-memory store.
