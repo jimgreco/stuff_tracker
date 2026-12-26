@@ -1,4 +1,4 @@
-import { ClientIDSchema, createIdentity, replayClientCreate, withClientCreate, deleteClientID, cancelClientCreate } from '../lib/clientCreates';
+import { ClientIDSchema, createIdentity, replayClientCreate, withClientCreate, deleteClientID, cancelClientCreate, ClientCreateError } from '../lib/clientCreates';
 import { Router, Response } from 'express';
 import { pool } from '../db/pool';
 import { requireAuth, AuthRequest } from '../middleware/auth';
@@ -84,21 +84,6 @@ router.patch('/:locationId', async (req: AuthRequest, res: Response) => {
       res.status(400).json({ error: 'Parent location not found' });
       return;
     }
-
-    const descendant = await pool.query(
-      `WITH RECURSIVE subtree AS (
-         SELECT id FROM locations WHERE id = $1
-         UNION ALL
-         SELECT l.id FROM locations l
-         JOIN subtree s ON l.parent_id = s.id
-       )
-       SELECT id FROM subtree WHERE id = $2`,
-      [locationId, updates.parent_id]
-    );
-    if (descendant.rows[0]) {
-      res.status(400).json({ error: 'Location cannot move inside itself' });
-      return;
-    }
   }
 
   const fields: string[] = [];
@@ -114,6 +99,24 @@ router.patch('/:locationId', async (req: AuthRequest, res: Response) => {
   if (!fields.length) { res.status(400).json({ error: 'Nothing to update' }); return; }
 
   const movedLocation = await withActivityTransaction(req, async (client) => {
+    if (updates.parent_id) {
+      // Checked under the inventory lock: two opposite moves validated before
+      // either committed would otherwise make each location the other's parent.
+      const descendant = await client.query(
+        `WITH RECURSIVE subtree AS (
+           SELECT id FROM locations WHERE id = $1
+           UNION ALL
+           SELECT l.id FROM locations l
+           JOIN subtree s ON l.parent_id = s.id
+         )
+         SELECT id FROM subtree WHERE id = $2`,
+        [locationId, updates.parent_id]
+      );
+      if (descendant.rows[0]) {
+        throw new ClientCreateError(400, 'location_cycle', 'Location cannot move inside itself');
+      }
+    }
+
     fields.push(`updated_at = NOW()`);
     values.push(locationId);
 
