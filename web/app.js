@@ -1119,7 +1119,7 @@
     const adding = state.adding;
     return `
       <form class="inline-add" data-form="commit-add">
-        <input data-add-input name="name" value="${escapeAttr(adding?.name || "")}" placeholder="${escapeAttr(placeholder)}" maxlength="${adding?.kind === "location" ? 255 : 200}" autocomplete="off" ${adding?.saving ? "disabled" : ""} ${adding?.attempt ? "readonly" : ""}>
+        <input data-add-input name="name" value="${escapeAttr(adding?.name || "")}" placeholder="${escapeAttr(placeholder)}" maxlength="${adding?.kind === "home" ? 100 : 200}" autocomplete="off" ${adding?.saving ? "disabled" : ""} ${adding?.attempt ? "readonly" : ""}>
         <button type="submit" class="inline-icon commit" aria-label="${adding?.saving ? "Saving" : "Save"}" ${adding?.saving ? "disabled" : ""}>${svgIcon("check")}</button>
         <button type="button" class="inline-icon" data-action="cancel-add" aria-label="Cancel" ${adding?.saving ? "disabled" : ""}>${svgIcon("x")}</button>
         ${adding?.error ? `<p class="item-editor-error inline-add-error" role="alert">${escapeHtml(adding.error)}${adding.attempt ? `<br>${adding.created ? "This was added. Retry to reload your inventory." : "Retry to confirm this addition before changing its name."}` : ""}</p>` : ""}
@@ -1374,7 +1374,7 @@
         <div class="form-list">
           <label class="form-row">
             <span>Name</span>
-            <input id="rename-input" name="name" value="${escapeAttr(title)}" maxlength="${target.location ? 255 : 200}" autocomplete="off" ${state.sheet.saving ? "disabled" : ""}>
+            <input id="rename-input" name="name" value="${escapeAttr(title)}" maxlength="${target.location ? 200 : 100}" autocomplete="off" ${state.sheet.saving ? "disabled" : ""}>
           </label>
         </div>
       </form>

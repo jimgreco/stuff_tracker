@@ -29,7 +29,7 @@ function browserFixture() {
       loadServerHomes, applyAuthResponse, clearSession, refreshAccessToken,
       setItemsFlagged, uploadItemAttachment, signInWithApple, runMutation,
       handleGoogleCredentialResponse, sessionScope, openItemLink, filteredHomes, selectAllMatching, pruneSelection,
-      sortItemsForTarget, actionRowsForTarget,
+      sortItemsForTarget, actionRowsForTarget, renderInlineAdd, renderRenameSheet,
       setSaveHandler: handler => { saveItemFromForm = handler; },
     };
   })();`, context);
@@ -1037,4 +1037,29 @@ test('late ordering completions cannot refresh or close the next account menu', 
   assert.equal(client.state.homes.length, 0);
   assert.equal(client.state.actionMenu, nextMenu);
   assert.notEqual(client.state.toast, 'Items ordered by name');
+});
+
+test('name fields accept no more characters than the server stores', () => {
+  const { HomeSchema, LocationSchema, ItemSchema } = require('../src/lib/schemas');
+  const longest = (schema: { safeParse(value: object): { success: boolean } }, extra: object = {}) => {
+    let length = 0;
+    while (schema.safeParse({ ...extra, name: 'x'.repeat(length + 1) }).success) length += 1;
+    return length;
+  };
+  const limits = { home: longest(HomeSchema), location: longest(LocationSchema, { type: 'room' }), item: longest(ItemSchema) };
+  const maxLength = (html: string) => Number(/maxlength="(\d+)"/.exec(html)?.[1]);
+  const { client } = browserFixture();
+  client.state.homes = [{ id: 'home-1', name: 'Home', role: 'owner', items: [], locations: [
+    { id: 'room-1', homeId: 'home-1', parentId: null, name: 'Room', type: 'room' },
+  ] }];
+
+  for (const kind of ['home', 'location', 'item'] as const) {
+    client.state.adding = { kind, homeId: 'home-1', parentId: null, name: '' };
+    assert.equal(maxLength(client.renderInlineAdd('Name')), limits[kind], `add ${kind}`);
+  }
+  client.state.adding = null;
+  client.state.sheet = { type: 'rename', homeId: 'home-1', locationId: null };
+  assert.equal(maxLength(client.renderRenameSheet()), limits.home, 'rename home');
+  client.state.sheet = { type: 'rename', homeId: 'home-1', locationId: 'room-1' };
+  assert.equal(maxLength(client.renderRenameSheet()), limits.location, 'rename location');
 });
