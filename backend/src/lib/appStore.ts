@@ -311,14 +311,16 @@ function appStoreEnvironment(value: unknown): Environment {
 }
 
 function decodeJwtPayload(token: string): any {
-  const parts = token.split('.');
-  if (parts.length < 2) {
-    throw new Error('Invalid signed App Store payload');
+  try {
+    const parts = token.split('.');
+    const payload = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const decoded = JSON.parse(Buffer.from(payload, 'base64').toString('utf8'));
+    if (decoded && typeof decoded === 'object') return decoded;
+  } catch {
+    // Reported below as a malformed request.
   }
-
-  const payload = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-  const decoded = Buffer.from(payload, 'base64').toString('utf8');
-  return JSON.parse(decoded);
+  // Not a signed payload at all: the sender's error, not a server failure.
+  throw Object.assign(new Error('Invalid signed App Store payload'), { status: 400, expose: true });
 }
 
 function dateFromMs(value: number | undefined): Date | null {

@@ -511,6 +511,127 @@ test('failed create effects roll back receipts and unkeyed clients remain compat
   }
 });
 
+test('opposite concurrent location moves cannot make two locations each other\'s parent', { skip: !runDatabaseIntegrationTests }, async (t) => {
+  await resetDatabase();
+  const server = await listen();
+  t.after(() => close(server));
+  const base = serverBaseUrl(server);
+  const owner = await (await postJson(`${base}/auth/dev`, { email: 'moves@example.test' })).json() as { token: string };
+  const home = await (await postJson(`${base}/homes`, { name: 'Moves' }, owner.token)).json() as { id: string };
+  const room = async (name: string) => (await (await postJson(
+    `${base}/homes/${home.id}/locations`, { name, type: 'room' }, owner.token
+  )).json() as { id: string }).id;
+  const [first, second] = [await room('First'), await room('Second')];
+  const move = (id: string, parentId: string) => fetch(`${base}/homes/${home.id}/locations/${id}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${owner.token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ parent_id: parentId }),
+  });
+
+  // Hold the inventory lock so both moves are in flight before either commits.
+  const blocker = await pool.connect();
+  let moves: Promise<Response[]>;
+  try {
+    await blocker.query('BEGIN');
+    await blocker.query('SELECT pg_advisory_xact_lock(724193, 1)');
+    moves = Promise.all([move(first, second), move(second, first)]);
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      const waiting = await blocker.query(
+        `SELECT COUNT(*)::int AS count FROM pg_stat_activity
+         WHERE datname = current_database() AND wait_event_type = 'Lock' AND wait_event = 'advisory'`
+      );
+      if (waiting.rows[0].count === 2) break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+  } finally {
+    await blocker.query('ROLLBACK');
+    blocker.release();
+  }
+
+  let timer: NodeJS.Timeout | undefined;
+  const responses = await Promise.race([
+    moves,
+    new Promise<undefined>((resolve) => { timer = setTimeout(resolve, 5000); }),
+  ]);
+  clearTimeout(timer);
+  if (!responses) {
+    // Cancel whatever is still running so the failure is reported.
+    await pool.query(
+      `SELECT pg_cancel_backend(pid) FROM pg_stat_activity
+       WHERE datname = current_database() AND state = 'active' AND pid <> pg_backend_pid()`
+    );
+    await moves;
+  }
+  assert.ok(responses, 'both moves must finish');
+  assert.deepEqual(responses.map((response) => response.status).sort(), [200, 400]);
+
+  const { rows } = await pool.query('SELECT id, parent_id FROM locations WHERE home_id = $1', [home.id]);
+  assert.equal(rows.filter((row) => row.parent_id === null).length, 1);
+  assert.equal((await postJson(`${base}/homes/${home.id}/items`, { name: 'Still writable' }, owner.token)).status, 201);
+});
+
+test('item calendar dates are returned exactly as they were saved', { skip: !runDatabaseIntegrationTests }, async (t) => {
+  await resetDatabase();
+  const server = await listen();
+  t.after(() => close(server));
+  const base = serverBaseUrl(server);
+  const owner = await (await postJson(`${base}/auth/dev`, { email: 'dates@example.test' })).json() as { token: string };
+  const headers = { Authorization: `Bearer ${owner.token}`, 'Content-Type': 'application/json' };
+  const home = await (await postJson(`${base}/homes`, { name: 'Dates' }, owner.token)).json() as { id: string };
+
+  const created = await (await postJson(`${base}/homes/${home.id}/items`, {
+    name: 'Laptop', purchase_date: '2024-02-29', warranty_expires_date: '2026-03-08',
+  }, owner.token)).json() as { id: string; purchase_date: string; warranty_expires_date: string };
+  assert.equal(created.purchase_date, '2024-02-29');
+  assert.equal(created.warranty_expires_date, '2026-03-08');
+
+  const tree = await (await fetch(`${base}/homes/${home.id}`, { headers })).json() as { items: Array<typeof created> };
+  assert.equal(tree.items[0].purchase_date, '2024-02-29');
+  assert.equal(tree.items[0].warranty_expires_date, '2026-03-08');
+
+  // A client that edits another field sends the dates back as it received them.
+  const saved = await fetch(`${base}/homes/${home.id}/items/${created.id}`, {
+    method: 'PATCH', headers,
+    body: JSON.stringify({ notes: 'Edited', purchase_date: tree.items[0].purchase_date, warranty_expires_date: tree.items[0].warranty_expires_date }),
+  });
+  assert.equal(saved.status, 200);
+  assert.equal((await saved.json() as typeof created).purchase_date, '2024-02-29');
+});
+
+test('values the database cannot store are rejected as invalid requests', { skip: !runDatabaseIntegrationTests }, async (t) => {
+  await resetDatabase();
+  const server = await listen();
+  t.after(() => close(server));
+  const base = serverBaseUrl(server);
+  const owner = await (await postJson(`${base}/auth/dev`, { email: 'invalid@example.test' })).json() as { token: string };
+  const headers = { Authorization: `Bearer ${owner.token}`, 'Content-Type': 'application/json' };
+  const home = await (await postJson(`${base}/homes`, { name: 'Invalid' }, owner.token)).json() as { id: string };
+  const item = await (await postJson(`${base}/homes/${home.id}/items`, { name: 'Lamp' }, owner.token)).json() as { id: string };
+  const status = async (method: string, path: string, body?: object) => (await fetch(base + path, {
+    method, headers, body: body ? JSON.stringify(body) : undefined,
+  })).status;
+
+  assert.equal(await status('GET', '/homes/not-an-id'), 400);
+  assert.equal(await status('PATCH', `/homes/${home.id}/items/not-an-id`, { name: 'Lamp' }), 400);
+  assert.equal(await status('DELETE', `/homes/${home.id}/members/not-an-id`), 400);
+  assert.equal(await status('GET', `/homes/${home.id}/activity?from=not-a-date`), 400);
+  assert.equal(await status('GET', `/homes/${home.id}/items/search?q=%00`), 400);
+  assert.equal(await status('POST', `/homes/${home.id}/items`, { name: 'Nul\u0000name' }), 400);
+  assert.equal(await status('POST', `/homes/${home.id}/items`, { name: 'Lamp', properties: [{ id: '1', key: 'k', value: 'a\u0000b' }] }), 400);
+  assert.equal(await status('PATCH', `/homes/${home.id}/items/${item.id}`, { purchase_date: '2025-02-29' }), 400);
+  assert.equal(await status('PATCH', `/homes/${home.id}/items/${item.id}`, { estimated_value_cents: 2 ** 31 }), 400);
+  assert.equal(await status('PATCH', `/homes/${home.id}/items/${item.id}`, { sort_order: -(2 ** 31) - 1 }), 400);
+
+  // A client clock outside the storable range is ignored, as other unreadable clocks are.
+  const saved = await fetch(`${base}/homes/${home.id}/items/${item.id}`, {
+    method: 'PATCH',
+    headers: { ...headers, 'X-CubbyLog-Occurred-At': '+275760-09-13T00:00:00.000Z' },
+    body: JSON.stringify({ name: 'Desk lamp' }),
+  });
+  assert.equal(saved.status, 200);
+  assert.equal((await fetch(`${base}/homes/${home.id}`, { headers })).status, 200);
+});
+
 async function resetDatabase() {
   const target = new URL(process.env.DATABASE_URL!);
   assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(target.hostname)

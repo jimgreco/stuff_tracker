@@ -7,6 +7,7 @@ import {
   requiredUploadHeaders,
   S3ConfigurationError,
   UploadValidationError,
+  validateStoredItemAttachments,
 } from '../src/lib/s3';
 
 process.env.S3_BUCKET = 'stuff-test-bucket';
@@ -24,6 +25,18 @@ test('attachment key parser accepts stable S3, CDN, signed, and raw key values',
   assert.equal(attachmentKeyFromUrl(`https://stuff-test-bucket.s3.us-east-2.amazonaws.com/${encoded}`), key);
   assert.equal(attachmentKeyFromUrl(`https://stuff-test-bucket.s3.us-east-2.amazonaws.com/${encoded}?X-Amz-Signature=abc`), key);
   assert.equal(attachmentKeyFromUrl('https://example.com/not-ours.jpg'), undefined);
+});
+
+test('attachment references with malformed percent-encoding are rejected as invalid', async () => {
+  const malformed = 'https://stuff-test-bucket.s3.us-east-2.amazonaws.com/homes/home-1/items/photos/100%.jpg';
+  const scope = { homeIds: ['home-1'] };
+  await assert.rejects(validateStoredItemAttachments({ photoUrls: [malformed] }, scope), UploadValidationError);
+  await assert.rejects(validateStoredItemAttachments({
+    documents: [{ url: 'https://external.example/manual.pdf', content_type: 'application/pdf' }, { url: malformed }],
+  }, scope), UploadValidationError);
+  await assert.rejects(validateStoredItemAttachments({
+    documents: [{ id: malformed, url: 'https://external.example/manual.pdf' } as { url: string }],
+  }, scope), UploadValidationError);
 });
 
 test('upload size limits are configurable per attachment kind', () => {
