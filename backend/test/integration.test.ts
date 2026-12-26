@@ -598,6 +598,40 @@ test('item calendar dates are returned exactly as they were saved', { skip: !run
   assert.equal((await saved.json() as typeof created).purchase_date, '2024-02-29');
 });
 
+test('values the database cannot store are rejected as invalid requests', { skip: !runDatabaseIntegrationTests }, async (t) => {
+  await resetDatabase();
+  const server = await listen();
+  t.after(() => close(server));
+  const base = serverBaseUrl(server);
+  const owner = await (await postJson(`${base}/auth/dev`, { email: 'invalid@example.test' })).json() as { token: string };
+  const headers = { Authorization: `Bearer ${owner.token}`, 'Content-Type': 'application/json' };
+  const home = await (await postJson(`${base}/homes`, { name: 'Invalid' }, owner.token)).json() as { id: string };
+  const item = await (await postJson(`${base}/homes/${home.id}/items`, { name: 'Lamp' }, owner.token)).json() as { id: string };
+  const status = async (method: string, path: string, body?: object) => (await fetch(base + path, {
+    method, headers, body: body ? JSON.stringify(body) : undefined,
+  })).status;
+
+  assert.equal(await status('GET', '/homes/not-an-id'), 400);
+  assert.equal(await status('PATCH', `/homes/${home.id}/items/not-an-id`, { name: 'Lamp' }), 400);
+  assert.equal(await status('DELETE', `/homes/${home.id}/members/not-an-id`), 400);
+  assert.equal(await status('GET', `/homes/${home.id}/activity?from=not-a-date`), 400);
+  assert.equal(await status('GET', `/homes/${home.id}/items/search?q=%00`), 400);
+  assert.equal(await status('POST', `/homes/${home.id}/items`, { name: 'Nul\u0000name' }), 400);
+  assert.equal(await status('POST', `/homes/${home.id}/items`, { name: 'Lamp', properties: [{ id: '1', key: 'k', value: 'a\u0000b' }] }), 400);
+  assert.equal(await status('PATCH', `/homes/${home.id}/items/${item.id}`, { purchase_date: '2025-02-29' }), 400);
+  assert.equal(await status('PATCH', `/homes/${home.id}/items/${item.id}`, { estimated_value_cents: 2 ** 31 }), 400);
+  assert.equal(await status('PATCH', `/homes/${home.id}/items/${item.id}`, { sort_order: -(2 ** 31) - 1 }), 400);
+
+  // A client clock outside the storable range is ignored, as other unreadable clocks are.
+  const saved = await fetch(`${base}/homes/${home.id}/items/${item.id}`, {
+    method: 'PATCH',
+    headers: { ...headers, 'X-CubbyLog-Occurred-At': '+275760-09-13T00:00:00.000Z' },
+    body: JSON.stringify({ name: 'Desk lamp' }),
+  });
+  assert.equal(saved.status, 200);
+  assert.equal((await fetch(`${base}/homes/${home.id}`, { headers })).status, 200);
+});
+
 async function resetDatabase() {
   const target = new URL(process.env.DATABASE_URL!);
   assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(target.hostname)

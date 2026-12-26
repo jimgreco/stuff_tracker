@@ -33,6 +33,37 @@ test('validation failures retain the 400 error and client-readable detail paths 
   assert.ok(body.details[0].message.length > 0);
 });
 
+test('unreadable request bodies are client errors, not server failures', async (t) => {
+  const server = await listen();
+  t.after(() => close(server));
+  const send = (path: string, body: string) => fetch(`${serverBaseUrl(server)}${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body,
+  });
+
+  for (const body of ['{', 'null', '"text"', '{"name":']) {
+    const response = await send('/homes', body);
+    assert.equal(response.status, 400, body);
+    assert.deepEqual(await response.json(), { error: 'Invalid request' });
+  }
+  assert.equal((await send('/auth/refresh', '{')).status, 400);
+
+  const oversized = await send('/homes', JSON.stringify({ name: 'x'.repeat(3 * 1024 * 1024) }));
+  assert.equal(oversized.status, 413);
+  assert.deepEqual(await oversized.json(), { error: 'Request body too large' });
+});
+
+test('App Store notifications that are not signed payloads are rejected as bad requests', async (t) => {
+  const server = await listen();
+  t.after(() => close(server));
+
+  for (const signedPayload of ['not-a-jws', 'a.b.c', 'a..c', `a.${Buffer.from('null').toString('base64url')}.c`]) {
+    const response = await fetch(`${serverBaseUrl(server)}/app-store/notifications`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ signedPayload }),
+    });
+    assert.equal(response.status, 400, signedPayload);
+  }
+});
+
 test('app echoes valid request ids on responses', async (t) => {
   const server = await listen();
   t.after(() => close(server));

@@ -220,6 +220,16 @@ export async function validateStoredItemAttachments(
   attachments: StoredItemAttachments,
   scope: AttachmentAccessScope
 ): Promise<void> {
+  // Cleanup deliberately fails closed on a reference it cannot decode, so such
+  // a value must be refused here rather than stored.
+  for (const value of [...attachmentUrls(attachments), ...(attachments.documents ?? []).map((document) => (document as { id?: unknown }).id)]) {
+    try {
+      attachmentKeys.attachmentKeyFromUrl(value as string);
+    } catch {
+      throw new UploadValidationError('Attachment URL is not valid');
+    }
+  }
+
   const existingKeys = new Set(attachmentUrls(scope.existing ?? {})
     .map(attachmentKeyFromUrl).filter((key): key is string => key !== undefined));
   for (const url of attachmentUrls(attachments)) {

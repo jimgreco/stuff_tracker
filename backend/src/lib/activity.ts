@@ -44,5 +44,8 @@ function cleanHeader(value: string | undefined, maxLength: number): string {
 function validTimestamp(value: string | undefined): string {
   if (!value) return '';
   const parsed = Date.parse(value);
-  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : '';
+  if (!Number.isFinite(parsed)) return '';
+  // Years outside 0001-9999 serialize with a sign that PostgreSQL cannot read.
+  const iso = new Date(parsed).toISOString();
+  return /^\d{4}-/.test(iso) && !iso.startsWith('0000') ? iso : '';
 }

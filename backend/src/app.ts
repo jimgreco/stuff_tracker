@@ -91,12 +91,31 @@ export function createApp() {
       res.status(400).json({ error: 'Validation error', details: err.issues });
       return;
     }
+    const clientStatus = clientErrorStatus(err);
+    if (clientStatus) {
+      res.status(clientStatus).json({ error: clientStatus === 413 ? 'Request body too large' : 'Invalid request' });
+      return;
+    }
 
     logError(err, res.locals.requestId);
     res.status(500).json({ error: 'Internal server error' });
   });
 
   return app;
+}
+
+// PostgreSQL rejections of a request value: malformed UUID or date, a number
+// outside the column range, or text the database cannot store (NUL).
+const INVALID_INPUT_SQLSTATES = new Set(['22P02', '22P05', '22003', '22007', '22008', '22021']);
+
+// Errors caused by the request itself: body-parser rejections (malformed JSON,
+// oversized or undecodable bodies) and input PostgreSQL refused to store.
+function clientErrorStatus(err: unknown): number | undefined {
+  if (!err || typeof err !== 'object') return undefined;
+  const { status, expose, code, severity } = err as { status?: unknown; expose?: unknown; code?: unknown; severity?: unknown };
+  if (expose === true && typeof status === 'number' && status >= 400 && status < 500) return status;
+  if (typeof severity === 'string' && typeof code === 'string' && INVALID_INPUT_SQLSTATES.has(code)) return 400;
+  return undefined;
 }
 
 function configureStaticWeb(app: ReturnType<typeof express>): void {
