@@ -1,7 +1,12 @@
-import { Pool } from 'pg';
+import { Pool, types } from 'pg';
 import dotenv from 'dotenv';
 
 dotenv.config();
+
+// DATE columns (item purchase and warranty dates) are calendar days. Return
+// them as the stored YYYY-MM-DD text, the same form clients send, instead of
+// a timestamp at the server's local midnight.
+types.setTypeParser(types.builtins.DATE, (value) => value);
 
 export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,

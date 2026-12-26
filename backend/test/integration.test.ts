@@ -570,6 +570,34 @@ test('opposite concurrent location moves cannot make two locations each other\'s
   assert.equal((await postJson(`${base}/homes/${home.id}/items`, { name: 'Still writable' }, owner.token)).status, 201);
 });
 
+test('item calendar dates are returned exactly as they were saved', { skip: !runDatabaseIntegrationTests }, async (t) => {
+  await resetDatabase();
+  const server = await listen();
+  t.after(() => close(server));
+  const base = serverBaseUrl(server);
+  const owner = await (await postJson(`${base}/auth/dev`, { email: 'dates@example.test' })).json() as { token: string };
+  const headers = { Authorization: `Bearer ${owner.token}`, 'Content-Type': 'application/json' };
+  const home = await (await postJson(`${base}/homes`, { name: 'Dates' }, owner.token)).json() as { id: string };
+
+  const created = await (await postJson(`${base}/homes/${home.id}/items`, {
+    name: 'Laptop', purchase_date: '2024-02-29', warranty_expires_date: '2026-03-08',
+  }, owner.token)).json() as { id: string; purchase_date: string; warranty_expires_date: string };
+  assert.equal(created.purchase_date, '2024-02-29');
+  assert.equal(created.warranty_expires_date, '2026-03-08');
+
+  const tree = await (await fetch(`${base}/homes/${home.id}`, { headers })).json() as { items: Array<typeof created> };
+  assert.equal(tree.items[0].purchase_date, '2024-02-29');
+  assert.equal(tree.items[0].warranty_expires_date, '2026-03-08');
+
+  // A client that edits another field sends the dates back as it received them.
+  const saved = await fetch(`${base}/homes/${home.id}/items/${created.id}`, {
+    method: 'PATCH', headers,
+    body: JSON.stringify({ notes: 'Edited', purchase_date: tree.items[0].purchase_date, warranty_expires_date: tree.items[0].warranty_expires_date }),
+  });
+  assert.equal(saved.status, 200);
+  assert.equal((await saved.json() as typeof created).purchase_date, '2024-02-29');
+});
+
 async function resetDatabase() {
   const target = new URL(process.env.DATABASE_URL!);
   assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(target.hostname)
