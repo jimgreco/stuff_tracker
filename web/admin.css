@@ -180,7 +180,6 @@ input:focus-visible,
 }
 
 .admin-brand p,
-.admin-user-meta,
 .admin-muted {
   margin: 4px 0 0;
   color: var(--muted);

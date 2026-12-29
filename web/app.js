@@ -784,21 +784,6 @@
     `;
   }
 
-  function renderAccountRequired() {
-    return `
-      <section class="empty-state auth-required">
-        <div class="empty-panel">
-          <img src="${APP_ICON_URL}" alt="">
-          <h2>Bring your CubbyLog to the web</h2>
-          <p>Sign in to see the same homes, rooms, and cubbies you keep on your phone.</p>
-          <div class="auth-actions">
-            ${renderAuthControls()}
-          </div>
-        </div>
-      </section>
-    `;
-  }
-
   function renderAuthControls() {
     if (!state.authConfigLoaded) {
       return `<div class="auth-unavailable">Loading sign-in options...</div>`;
@@ -1822,24 +1807,6 @@
     `;
   }
 
-  function renderAttachmentsSection(title, urls, icon) {
-    if (!urls || !urls.length) return "";
-    return `
-      <section class="form-section">
-        <h2 class="section-title">${escapeHtml(title)}</h2>
-        <div class="form-list">
-          <div class="attachment-list">
-            ${urls.map((url, index) => `
-              <a class="attachment-link" href="${escapeAttr(url)}" target="_blank" rel="noreferrer">
-                ${svgIcon(icon)} <span>${escapeHtml(title.slice(0, -1))} ${index + 1}</span>
-              </a>
-            `).join("")}
-          </div>
-        </div>
-      </section>
-    `;
-  }
-
   function renderPhotoSection(itemName, urls) {
     const photoUrls = Array.isArray(urls) ? urls : [];
     const uploadLabel = state.isUploadingAttachment ? "Uploading..." : "Add Photos";
@@ -2092,10 +2059,6 @@
 
   function findHome(homeId) {
     return state.homes.find((home) => home.id === homeId);
-  }
-
-  function findLocation(homeId, locationId) {
-    return findHome(homeId)?.locations.find((location) => location.id === locationId);
   }
 
   function findItem(homeId, itemId) {

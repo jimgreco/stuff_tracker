@@ -196,17 +196,6 @@ final class SyncManager: ObservableObject {
         }
     }
 
-    private func pushLocation(_ loc: LocalLocation) async {
-        guard !loc.isTombstone else { return }
-        do {
-            try await upsertLocation(loc)
-            try requireSyncSession()
-        } catch {
-            guard (try? requireSyncSession()) != nil else { return }
-            syncError = "Failed to sync location '\(loc.name)': \(error.localizedDescription)"
-        }
-    }
-
     private func pushItem(_ item: LocalItem) async {
         guard !item.isTombstone else { return }
         do {

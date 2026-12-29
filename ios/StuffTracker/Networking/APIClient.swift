@@ -82,7 +82,6 @@ final class APIClient {
         }
     }
     
-    func setToken(_ t: String?) { setAuthTokens(token: t, refreshToken: nil) }
     func setAuthTokens(token: String?, refreshToken: String?) {
         sessionLock.withLock {
             generation = UUID()

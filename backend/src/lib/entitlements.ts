@@ -8,7 +8,6 @@ export const FREE_LIMITS = {
 } as const;
 
 export type EntitlementSource = 'app_store' | 'manual' | 'promo' | 'admin';
-export type EntitlementStatus = 'active' | 'expired' | 'revoked';
 export type AttachmentKind = 'photo' | 'document';
 
 export type AccountPlan = {
