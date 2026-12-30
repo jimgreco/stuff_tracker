@@ -790,7 +790,6 @@ button:disabled {
 }
 
 .icon-button:active,
-.chip-button:active,
 .row-button:active,
 .date-action:active,
 .inline-action:active,
@@ -1491,14 +1490,6 @@ button:disabled {
   line-height: 1.4;
 }
 
-.auth-content {
-  min-height: calc(100vh - 64px);
-}
-
-.auth-required {
-  min-height: calc(100vh - 120px);
-}
-
 .auth-actions {
   display: grid;
   gap: 10px;
@@ -1562,8 +1553,7 @@ button:disabled {
 }
 
 .primary-button,
-.secondary-button,
-.danger-button {
+.secondary-button {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
@@ -1581,8 +1571,7 @@ button:disabled {
 }
 
 .primary-button .svg-icon,
-.secondary-button .svg-icon,
-.danger-button .svg-icon {
+.secondary-button .svg-icon {
   width: 18px;
   height: 18px;
   flex: 0 0 auto;
@@ -1592,11 +1581,6 @@ button:disabled {
   border: 1px solid var(--border);
   background: var(--paper);
   color: var(--text);
-}
-
-.danger-button {
-  background: rgba(255, 59, 48, 0.1);
-  color: var(--danger);
 }
 
 .sheet-backdrop {
@@ -1783,11 +1767,6 @@ button:disabled {
     linear-gradient(135deg, #edbd7e, #cf8849 56%, #ad6633);
 }
 
-.action-list {
-  display: grid;
-  gap: 10px;
-}
-
 .sheet-action {
   display: grid;
   grid-template-columns: 28px 1fr;
@@ -1872,8 +1851,7 @@ button:disabled {
 
 .form-row input,
 .form-row textarea,
-.form-row select,
-.full-input {
+.form-row select {
   width: 100%;
   min-width: 0;
   border: 0;
@@ -3281,8 +3259,7 @@ body.has-modal {
 }
 
 .primary-button,
-.secondary-button,
-.danger-button {
+.secondary-button {
   min-height: 46px;
   border-radius: 14px;
 }
@@ -3295,10 +3272,6 @@ body.has-modal {
 .secondary-button {
   border-color: var(--border);
   background: var(--surface);
-}
-
-.danger-button {
-  background: rgba(183, 71, 60, 0.10);
 }
 
 .sync-warning {
@@ -3357,7 +3330,6 @@ body.has-modal {
 .form-row input:focus-visible,
 .form-row textarea:focus-visible,
 .form-row select:focus-visible,
-.full-input:focus-visible,
 .property-fields input:focus-visible {
   outline: 3px solid rgba(40, 91, 78, 0.30);
   outline-offset: 2px;
@@ -3426,7 +3398,6 @@ body.has-modal {
   height: 44px;
 }
 
-.action-list,
 .form-section {
   gap: 12px;
 }
@@ -3460,8 +3431,7 @@ body.has-modal {
 
 .form-row input,
 .form-row textarea,
-.form-row select,
-.full-input {
+.form-row select {
   color: var(--text);
 }
 

@@ -445,16 +445,6 @@ struct ItemEditView: View {
         }
     }
 
-    private var shareMenu: some View {
-        Menu {
-            shareMenuItems
-        } label: {
-            Image(systemName: "square.and.arrow.up")
-        }
-        .disabled(normalizedText(name) == nil)
-        .accessibilityLabel("Share item")
-    }
-
     @ViewBuilder
     private var shareMenuItems: some View {
             Button {

@@ -179,18 +179,6 @@ final class HomeStore: ObservableObject {
         enqueueSyncIfNeeded()
     }
 
-    func moveLocation(homeId: String, locationId: String, toParent newParentId: String?) {
-        if let hIdx = detailIndex(for: homeId),
-           let lIdx = homeDetails[hIdx].locations.firstIndex(where: { $0.id == locationId }) {
-            homeDetails[hIdx].locations[lIdx].parentId = newParentId
-        }
-        if let localLoc = local.fetchLocation(id: locationId) {
-            localLoc.parentId = newParentId
-            local.updateLocation(localLoc)
-        }
-        enqueueSyncIfNeeded()
-    }
-
     func reorderLocation(homeId: String, locationId: String, toIndex destination: Int) {
         guard let hIdx = detailIndex(for: homeId) else { return }
 

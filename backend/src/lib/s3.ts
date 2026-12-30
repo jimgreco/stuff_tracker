@@ -147,30 +147,12 @@ function safeFileName(fileName: string, kind: ItemUploadKind): string {
   return cleaned.slice(0, 120) || `${kind}-attachment`;
 }
 
-function encodeKey(key: string): string {
-  return key.split('/').map(encodeURIComponent).join('/');
-}
-
-function stableFileUrl(bucket: string, region: string, key: string): string {
-  const configuredBase = process.env.S3_PUBLIC_BASE_URL?.replace(/\/+$/, '');
-  if (configuredBase) {
-    return `${configuredBase}/${encodeKey(key)}`;
-  }
-
-  if (region === 'us-east-1') {
-    return `https://${bucket}.s3.amazonaws.com/${encodeKey(key)}`;
-  }
-
-  return `https://${bucket}.s3.${region}.amazonaws.com/${encodeKey(key)}`;
-}
-
 export async function createItemAttachmentUpload(request: UploadRequest): Promise<UploadResponse> {
   if (request.sizeBytes !== undefined && request.sizeBytes > maxUploadBytes(request.kind)) {
     throw new UploadLimitError(`${request.kind} upload exceeds the configured size limit`);
   }
 
   const bucket = s3Bucket();
-  const region = s3Region();
   const fileName = safeFileName(request.fileName, request.kind);
   const key = `homes/${request.homeId}/items/${request.kind}s/${randomUUID()}-${fileName}`;
   const headers = requiredUploadHeaders(request.contentType);
@@ -323,10 +305,6 @@ export function assertAllowedAttachmentBytes(
 
 export function attachmentKeyFromUrl(value: string): string | undefined {
   return attachmentKeys.attachmentKeyFromUrl(value);
-}
-
-export function stableAttachmentUrlForKey(key: string): string {
-  return stableFileUrl(s3Bucket(), s3Region(), key);
 }
 
 function uploadServerSideEncryption(): PutObjectCommandInput['ServerSideEncryption'] | undefined {

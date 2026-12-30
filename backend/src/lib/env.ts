@@ -1,5 +1,3 @@
-const TRUE_VALUES = new Set(['1', 'true', 'yes', 'on']);
-
 export function isProduction(): boolean {
   return process.env.NODE_ENV === 'production';
 }
@@ -43,15 +41,6 @@ export function getOptionalIntegerEnv(name: string): number | undefined {
 export function getOptionalStringEnv(name: string): string | undefined {
   const value = process.env[name]?.trim();
   return value || undefined;
-}
-
-export function getBooleanEnv(name: string, fallback = false): boolean {
-  const raw = process.env[name];
-  if (!raw) {
-    return fallback;
-  }
-
-  return TRUE_VALUES.has(raw.trim().toLowerCase());
 }
 
 export function getCsvEnv(name: string): string[] {
