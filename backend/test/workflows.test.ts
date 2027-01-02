@@ -11,7 +11,7 @@ function readRepoFile(relativePath: string): string {
   return readFileSync(path.join(repoRoot, relativePath), 'utf8');
 }
 
-const RELEASE_TOOLS_SHA = 'bfd9d14bb12907b74bceaa28b7c0382fb3549ea6';
+const RELEASE_TOOLS_SHA = '17c094978c588c82c4cf2340d6e5477ea000ee7b';
 
 test('TestFlight uploads through the pinned shared release engine', () => {
   const workflow = readRepoFile('.github/workflows/testflight.yml');
